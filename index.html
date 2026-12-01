@@ -1,0 +1,1303 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Claus in PA - Missione Pubblica Assistenza</title>
+    <!-- Font retrò stile 8-bit/16-bit -->
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Stili personalizzati per atmosfera arcade retrò */
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        body {
+            font-family: 'Press Start 2P', monospace;
+            background-color: #1a1c2c;
+            color: #f4f4f4;
+            margin: 0;
+            padding: 0;
+            overflow-x: hidden;
+            touch-action: manipulation;
+        }
+
+        .retro-box {
+            background-color: #29366f;
+            border: 4px solid #ffffff;
+            box-shadow: 0 6px 0 #11162b, inset 0 0 0 4px #3b5dc9;
+            border-radius: 12px;
+        }
+
+        .retro-btn {
+            font-family: 'Press Start 2P', monospace;
+            background: linear-gradient(180deg, #ff7700 0%, #e04f00 100%);
+            border: 3px solid #ffffff;
+            box-shadow: 0 5px 0 #8a2c00;
+            color: #ffffff;
+            text-shadow: 2px 2px 0 #5c1d00;
+            transition: transform 0.08s, box-shadow 0.08s;
+            cursor: pointer;
+        }
+
+        .retro-btn:active {
+            transform: translateY(4px);
+            box-shadow: 0 1px 0 #8a2c00;
+        }
+
+        .retro-btn-blue {
+            background: linear-gradient(180deg, #3b5dc9 0%, #29366f 100%);
+            box-shadow: 0 5px 0 #141b38;
+            text-shadow: 2px 2px 0 #141b38;
+        }
+
+        .retro-btn-blue:active {
+            box-shadow: 0 1px 0 #141b38;
+        }
+
+        .dpad-btn {
+            background: rgba(255, 255, 255, 0.15);
+            border: 3px solid rgba(255, 255, 255, 0.7);
+            box-shadow: 0 4px 0 rgba(0, 0, 0, 0.5);
+            border-radius: 12px;
+            color: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.2rem;
+            touch-action: none;
+        }
+
+        .dpad-btn:active, .dpad-btn.active {
+            background: rgba(255, 119, 0, 0.7);
+            transform: translateY(3px);
+            box-shadow: 0 1px 0 rgba(0, 0, 0, 0.5);
+        }
+
+        canvas {
+            image-rendering: pixelated;
+            image-rendering: crisp-edges;
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        @keyframes pulseGlow {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+        }
+
+        .gift-bounce {
+            animation: pulseGlow 1.2s infinite ease-in-out;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-between p-2 sm:p-4">
+
+    <!-- Intestazione Gioco -->
+    <header class="w-full max-w-4xl flex flex-wrap items-center justify-between gap-2 mb-2">
+        <div class="flex items-center gap-2">
+            <span class="inline-block w-4 h-4 bg-orange-500 border-2 border-white rounded-sm"></span>
+            <h1 class="text-sm sm:text-lg md:text-xl text-orange-400 drop-shadow-[2px_2px_0_#000]">
+                CLAUS IN PA
+            </h1>
+        </div>
+        <div class="flex items-center gap-2">
+            <span class="hidden sm:inline text-[10px] text-yellow-300">ANPAS EDITION</span>
+            <button id="muteBtn" class="retro-btn retro-btn-blue px-3 py-2 text-[10px] sm:text-xs rounded-lg" title="Attiva/Disattiva Audio">
+                AUDIO: ON
+            </button>
+        </div>
+    </header>
+
+    <!-- Contenitore Principale Canvas + Overlay UI -->
+    <main class="relative w-full max-w-4xl flex-grow flex flex-col items-center justify-center">
+        
+        <!-- HUD Superiore -->
+        <div class="w-full retro-box px-3 py-2 mb-2 flex flex-wrap items-center justify-between gap-2 text-[10px] sm:text-xs">
+            <div class="flex items-center gap-2">
+                <span class="text-yellow-300">DISTANZA:</span>
+                <span id="hudDistance" class="text-white">0.0 / 100.0 KM</span>
+            </div>
+            
+            <!-- Barra di avanzamento verso la Pubblica Assistenza -->
+            <div class="w-full sm:w-48 h-4 bg-slate-900 border-2 border-white rounded overflow-hidden relative order-3 sm:order-2">
+                <div id="progressBar" class="h-full bg-gradient-to-r from-orange-500 to-yellow-400 transition-all duration-100" style="width: 0%;"></div>
+                <span class="absolute inset-0 flex items-center justify-center text-[8px] text-white drop-shadow-[1px_1px_0_#000]">
+                    SEDE PA
+                </span>
+            </div>
+
+            <div class="flex items-center gap-2 order-2 sm:order-3">
+                <span class="text-cyan-300">TEMPO:</span>
+                <span id="hudTime" class="text-white">00:00.0</span>
+            </div>
+        </div>
+
+        <!-- Area di Gioco (Canvas Responsivo) -->
+        <div id="gameContainer" class="relative w-full aspect-[16/9] max-h-[58vh] bg-sky-400 border-4 border-white rounded-xl overflow-hidden shadow-[0_8px_0_#0d101d]">
+            <canvas id="gameCanvas"></canvas>
+
+            <!-- SCHERMATA INIZIALE (Start Overlay) -->
+            <div id="startScreen" class="absolute inset-0 bg-slate-900/85 flex flex-col items-center justify-center p-4 text-center z-10">
+                <div class="retro-box p-4 sm:p-6 max-w-lg w-full flex flex-col items-center">
+                    <div class="text-xs sm:text-sm text-yellow-300 mb-2">MISSIONE SPECIALE</div>
+                    <h2 class="text-lg sm:text-2xl text-orange-400 mb-3 drop-shadow-[2px_2px_0_#000]">CLAUS IN PA</h2>
+                    <p class="text-[9px] sm:text-[11px] leading-relaxed text-slate-200 mb-4">
+                        Babbo Natale ha indossato la divisa arancione ANPAS! Percorri <span class="text-yellow-300">100 KM</span> schivando le ambulanze di varie lunghezze per consegnare un prezioso dono alla <span class="text-orange-400">Pubblica Assistenza</span>.
+                    </p>
+                    <div class="grid grid-cols-2 gap-2 text-[8px] sm:text-[10px] text-left bg-slate-950/70 p-3 rounded-lg border border-slate-600 mb-5 w-full">
+                        <div><span class="text-orange-400">[SU / SPAZIO]</span> Salta</div>
+                        <div><span class="text-orange-400">[GIÙ]</span> Abbassati / Scendi</div>
+                        <div><span class="text-orange-400">[SINISTRA]</span> Indietreggia</div>
+                        <div><span class="text-orange-400">[DESTRA]</span> Accelera</div>
+                    </div>
+                    <button id="startBtn" class="retro-btn px-6 py-3 text-xs sm:text-sm rounded-xl">
+                        INIZIA LA CORSA!
+                    </button>
+                </div>
+            </div>
+
+            <!-- SCHERMATA FINALE (Game Over / Vittoria) -->
+            <div id="endScreen" class="hidden absolute inset-0 bg-slate-900/90 flex flex-col items-center justify-center p-3 sm:p-5 text-center z-20 overflow-y-auto">
+                <div class="retro-box p-4 sm:p-6 max-w-xl w-full flex flex-col items-center my-auto">
+                    <h2 id="endTitle" class="text-base sm:text-xl mb-2 drop-shadow-[2px_2px_0_#000]">
+                        GAME OVER!
+                    </h2>
+                    <p id="endSubtitle" class="text-[9px] sm:text-[11px] text-slate-200 mb-4 leading-relaxed">
+                        Babbo Natale ha urtato un'ambulanza!
+                    </p>
+
+                    <!-- Riepilogo Statistiche -->
+                    <div class="w-full bg-slate-950/80 border-2 border-slate-500 rounded-lg p-3 mb-4 grid grid-cols-1 sm:grid-cols-3 gap-2 text-[9px] sm:text-[10px]">
+                        <div class="flex flex-col items-center p-1">
+                            <span class="text-slate-400 mb-1">DISTANZA</span>
+                            <span id="statDistance" class="text-yellow-300">0.0 KM</span>
+                        </div>
+                        <div class="flex flex-col items-center p-1 border-y sm:border-y-0 sm:border-x border-slate-700">
+                            <span class="text-slate-400 mb-1">TEMPO</span>
+                            <span id="statTime" class="text-cyan-300">00:00.0</span>
+                        </div>
+                        <div class="flex flex-col items-center p-1">
+                            <span class="text-slate-400 mb-1">SEDE PA</span>
+                            <span id="statReached" class="text-red-400">NON RAGGIUNTA</span>
+                        </div>
+                    </div>
+
+                    <!-- Sezione Pacco Regalo (Solo in caso di Vittoria) -->
+                    <div id="giftSection" class="hidden w-full bg-orange-950/60 border-2 border-orange-400 rounded-xl p-3 mb-4 flex flex-col items-center">
+                        <div class="text-[9px] sm:text-[10px] text-yellow-300 mb-2">
+                            DONO CONSEGNATO IN PUBBLICA ASSISTENZA:
+                        </div>
+                        <div class="flex flex-col sm:flex-row items-center gap-3 w-full">
+                            <!-- Canvas icona pixel art del regalo -->
+                            <canvas id="giftCanvas" width="64" height="64" class="w-16 h-16 bg-slate-900 border-2 border-white rounded-lg shrink-0 gift-bounce"></canvas>
+                            <div class="text-center sm:text-left">
+                                <div id="giftName" class="text-[10px] sm:text-xs text-orange-300 mb-1">
+                                    Defibrillatore Semiautomatico (DAE)
+                                </div>
+                                <div id="giftCategory" class="inline-block text-[8px] px-2 py-0.5 rounded bg-blue-700 text-white mb-1">
+                                    SOCIO-SANITARIO
+                                </div>
+                                <p id="giftDesc" class="text-[8px] sm:text-[9px] text-slate-200 leading-normal">
+                                    Strumento salvavita fondamentale per l'emergenza-urgenza.
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <button id="restartBtn" class="retro-btn px-5 py-3 text-xs sm:text-sm rounded-xl">
+                        GIOCA ANCORA
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Controlli Touch / On-Screen per Mobile e Tablet -->
+        <div class="w-full max-w-4xl mt-3 flex items-center justify-between gap-4 px-2">
+            <!-- Frecce Direzionali Sinistra / Destra -->
+            <div class="flex items-center gap-3">
+                <button id="btnLeft" class="dpad-btn w-14 h-14 sm:w-16 sm:h-14" aria-label="Sinistra">◀</button>
+                <button id="btnRight" class="dpad-btn w-14 h-14 sm:w-16 sm:h-14" aria-label="Destra">▶</button>
+            </div>
+
+            <div class="hidden md:block text-[9px] text-slate-400 text-center">
+                USA LE FRECCE DIREZIONALI PER SCHIVARE LE AMBULANZE
+            </div>
+
+            <!-- Frecce Salto (Su) e Abbassati (Giù) -->
+            <div class="flex items-center gap-3">
+                <button id="btnDown" class="dpad-btn w-14 h-14 sm:w-16 sm:h-14" aria-label="Giù">▼</button>
+                <button id="btnUp" class="dpad-btn w-14 h-14 sm:w-16 sm:h-14 bg-orange-600/40 border-orange-300" aria-label="Salta">▲</button>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        /**
+         * ============================================================================
+         * CLAUS IN PA - Motore di Gioco 2D Retrò
+         * ============================================================================
+         * Protagonista: Babbo Natale in divisa arancione ANPAS
+         * Obiettivo: Percorrere 100 km schivando ambulanze di varie lunghezze
+         */
+
+        // --- SISTEMA AUDIO 8-BIT (Web Audio API senza file esterni) ---
+        class RetroAudio {
+            constructor() {
+                this.ctx = null;
+                this.muted = false;
+            }
+
+            init() {
+                if (!this.ctx) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    this.ctx = new AudioContext();
+                }
+                if (this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+
+            toggleMute() {
+                this.muted = !this.muted;
+                return this.muted;
+            }
+
+            playTone(freq, type, duration, startTime = 0, vol = 0.15) {
+                if (this.muted) return;
+                this.init();
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, this.ctx.currentTime + startTime);
+                
+                gain.gain.setValueAtTime(vol, this.ctx.currentTime + startTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + startTime + duration);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+
+                osc.start(this.ctx.currentTime + startTime);
+                osc.stop(this.ctx.currentTime + startTime + duration);
+            }
+
+            playJump() {
+                if (this.muted) return;
+                this.init();
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'square';
+                osc.frequency.setValueAtTime(220, this.ctx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(580, this.ctx.currentTime + 0.18);
+
+                gain.gain.setValueAtTime(0.12, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.18);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start();
+                osc.stop(this.ctx.currentTime + 0.18);
+            }
+
+            playSirenBeep() {
+                // Bitonale stile ambulanza italiana (LA - DO#)
+                this.playTone(440, 'triangle', 0.14, 0, 0.06);
+                this.playTone(554, 'triangle', 0.14, 0.15, 0.06);
+            }
+
+            playCrash() {
+                if (this.muted) return;
+                this.init();
+                const notes = [180, 140, 100, 70];
+                notes.forEach((n, i) => {
+                    this.playTone(n, 'sawtooth', 0.14, i * 0.11, 0.18);
+                });
+            }
+
+            playVictory() {
+                if (this.muted) return;
+                this.init();
+                // Fanfara stile Super Mario / Natalizia
+                const melody = [
+                    { f: 523.25, t: 0.0, d: 0.12 }, // C5
+                    { f: 659.25, t: 0.13, d: 0.12 }, // E5
+                    { f: 783.99, t: 0.26, d: 0.12 }, // G5
+                    { f: 1046.50, t: 0.39, d: 0.28 }, // C6
+                    { f: 783.99, t: 0.70, d: 0.14 }, // G5
+                    { f: 1046.50, t: 0.86, d: 0.45 }  // C6
+                ];
+                melody.forEach(note => {
+                    this.playTone(note.f, 'square', note.d, note.t, 0.15);
+                });
+            }
+        }
+
+        const audio = new RetroAudio();
+
+        // --- ELENCO DONI DELLE PUBBLICHE ASSOCIAZIONI ANPAS ---
+        const PA_GIFTS = [
+            {
+                id: 'dae',
+                name: 'Defibrillatore Semiautomatico (DAE)',
+                category: 'SOCIO-SANITARIO',
+                color: '#ef4444',
+                desc: 'Dispositivo salvavita essenziale a bordo delle ambulanze per la rianimazione cardiopolmonare.'
+            },
+            {
+                id: 'spinale',
+                name: 'Barella Spinale e Ragno',
+                category: 'SOCCORSO TRAUMA',
+                color: '#f97316',
+                desc: 'Tavola rigida radiotrasparente con cinghie a ragno per l’immobilizzazione sicura dei pazienti traumatizzati.'
+            },
+            {
+                id: 'zaino',
+                name: 'Zaino Emergenza Primo Soccorso',
+                category: 'SOCIO-SANITARIO',
+                color: '#dc2626',
+                desc: 'Zaino rosso ad alta visibilità completo di pallone Ambu, maschere, garze sterili e misuratori.'
+            },
+            {
+                id: 'radio',
+                name: 'Radio Ricetrasmittente Digitale',
+                category: 'PROTEZIONE CIVILE',
+                color: '#eab308',
+                desc: 'Apparato radio portatile per mantenere i contatti con la Sala Operativa durante le emergenze.'
+            },
+            {
+                id: 'idrovora',
+                name: 'Motopompa Idrovora Carrellata',
+                category: 'PROTEZIONE CIVILE',
+                color: '#3b82f6',
+                desc: 'Potente pompa utilizzata dai volontari per liberare scantinati e strade durante le alluvioni.'
+            },
+            {
+                id: 'tenda',
+                name: 'Tenda Pneumatica da Campo',
+                category: 'PROTEZIONE CIVILE',
+                color: '#2563eb',
+                desc: 'Modulo gonfiabile rapido per allestire Posti Medici Avanzati (PMA) o campi base di accoglienza.'
+            },
+            {
+                id: 'pulsossimetro',
+                name: 'Monitor Multiparametrico Portatile',
+                category: 'SOCIO-SANITARIO',
+                color: '#10b981',
+                desc: 'Strumento per monitorare saturazione, frequenza cardiaca e pressione arteriosa durante il trasporto.'
+            },
+            {
+                id: 'faro',
+                name: 'Torre Faro LED di Emergenza',
+                category: 'PROTEZIONE CIVILE',
+                color: '#f59e0b',
+                desc: 'Sistema di illuminazione portatile ad alta potenza per interventi notturni di ricerca e soccorso.'
+            }
+        ];
+
+        // --- ELEMENTI DOM ---
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const gameContainer = document.getElementById('gameContainer');
+
+        const hudDistance = document.getElementById('hudDistance');
+        const hudTime = document.getElementById('hudTime');
+        const progressBar = document.getElementById('progressBar');
+
+        const startScreen = document.getElementById('startScreen');
+        const endScreen = document.getElementById('endScreen');
+        const startBtn = document.getElementById('startBtn');
+        const restartBtn = document.getElementById('restartBtn');
+        const muteBtn = document.getElementById('muteBtn');
+
+        // --- STATO DEL GIOCO ---
+        const TARGET_KM = 100.0;
+        let gameState = 'START'; // 'START', 'PLAYING', 'WIN_ANIM', 'GAMEOVER', 'VICTORY'
+        let lastTimestamp = 0;
+        let elapsedTime = 0; // in secondi
+        let distanceKm = 0;
+
+        // Dimensioni logiche fisse del mondo di gioco (scalate sul canvas responsivo)
+        const WORLD_W = 800;
+        const WORLD_H = 450;
+        const GROUND_Y = 365; // Altezza dell'asfalto dove cammina Babbo Natale
+
+        // Input attivo
+        const keys = {
+            up: false,
+            down: false,
+            left: false,
+            right: false
+        };
+
+        // Entità Giocatore: Babbo Natale in divisa ANPAS
+        const santa = {
+            x: 110,
+            y: GROUND_Y,
+            width: 34,
+            height: 54,
+            vy: 0,
+            isGrounded: true,
+            isCrouching: false,
+            animFrame: 0,
+            animTimer: 0,
+            baseSpeed: 220, // pixel/sec di scorrimento mondo
+            currentScrollSpeed: 220
+        };
+
+        // Liste entità scenario e ostacoli
+        let obstacles = [];
+        let clouds = [];
+        let hills = [];
+        let snowflakes = [];
+        let roadDashes = [];
+        let spawnTimer = 0;
+        let sirenTimer = 0;
+        let paBuildingX = WORLD_W + 200; // Posizione sede Pubblica Assistenza al traguardo
+
+        // --- RIDIMENSIONAMENTO RESPONSIVO DEL CANVAS ---
+        function resizeCanvas() {
+            const rect = gameContainer.getBoundingClientRect();
+            canvas.width = rect.width;
+            canvas.height = rect.height;
+        }
+        window.addEventListener('resize', resizeCanvas);
+
+        // --- INIZIALIZZAZIONE SCENARIO ---
+        function initEnvironment() {
+            clouds = [];
+            for (let i = 0; i < 6; i++) {
+                clouds.push({
+                    x: Math.random() * WORLD_W,
+                    y: 35 + Math.random() * 95,
+                    w: 60 + Math.random() * 50,
+                    speed: 18 + Math.random() * 15
+                });
+            }
+
+            hills = [];
+            for (let i = 0; i < 5; i++) {
+                hills.push({
+                    x: i * 220,
+                    w: 240,
+                    h: 70 + (i % 2) * 35
+                });
+            }
+
+            snowflakes = [];
+            for (let i = 0; i < 35; i++) {
+                snowflakes.push({
+                    x: Math.random() * WORLD_W,
+                    y: Math.random() * GROUND_Y,
+                    size: Math.random() > 0.5 ? 3 : 2,
+                    speedY: 25 + Math.random() * 35,
+                    drift: (Math.random() - 0.5) * 20
+                });
+            }
+
+            roadDashes = [];
+            for (let x = 0; x < WORLD_W + 80; x += 80) {
+                roadDashes.push(x);
+            }
+        }
+
+        // --- AVVIO / RESET PARTITA ---
+        function startGame() {
+            audio.init();
+            gameState = 'PLAYING';
+            elapsedTime = 0;
+            distanceKm = 0;
+            obstacles = [];
+            spawnTimer = 1.2;
+            sirenTimer = 2.0;
+            paBuildingX = WORLD_W + 150;
+
+            santa.x = 110;
+            santa.y = GROUND_Y;
+            santa.vy = 0;
+            santa.isGrounded = true;
+            santa.isCrouching = false;
+            santa.currentScrollSpeed = santa.baseSpeed;
+
+            startScreen.classList.add('hidden');
+            endScreen.classList.add('hidden');
+            updateHUD();
+        }
+
+        // --- GENERAZIONE AMBULANZE OSTACOLO ---
+        function spawnAmbulance() {
+            // Non generare nuove ambulanze quando siamo vicinissimi alla sede PA (ultimi 3.5 km)
+            if (distanceKm >= TARGET_KM - 3.5) return;
+
+            // 3 tipologie di mezzi di soccorso di lunghezza diversa
+            const types = [
+                {
+                    kind: 'AUTOMEDICA',
+                    width: 68,
+                    height: 36,
+                    extraSpeed: 95,
+                    color: '#ffffff',
+                    stripe: '#ff6600'
+                },
+                {
+                    kind: 'AMBULANZA STANDARD',
+                    width: 102,
+                    height: 44,
+                    extraSpeed: 70,
+                    color: '#ffffff',
+                    stripe: '#ff6600'
+                },
+                {
+                    kind: 'MEZZO MAXI-EMERGENZA',
+                    width: 145,
+                    height: 48,
+                    extraSpeed: 50,
+                    color: '#ff6600',
+                    stripe: '#ffffff'
+                }
+            ];
+
+            // Aumenta leggermente la probabilità di ambulanze lunghe man mano che si avanza
+            let rand = Math.random();
+            let chosen;
+            if (distanceKm < 25) {
+                chosen = rand < 0.6 ? types[0] : types[1];
+            } else if (distanceKm < 65) {
+                chosen = rand < 0.35 ? types[0] : (rand < 0.8 ? types[1] : types[2]);
+            } else {
+                chosen = rand < 0.25 ? types[0] : (rand < 0.65 ? types[1] : types[2]);
+            }
+
+            obstacles.push({
+                x: WORLD_W + 40,
+                y: GROUND_Y,
+                width: chosen.width,
+                height: chosen.height,
+                extraSpeed: chosen.extraSpeed,
+                kind: chosen.kind,
+                bodyColor: chosen.color,
+                stripeColor: chosen.stripe,
+                lightPhase: Math.random() * Math.PI * 2
+            });
+
+            // Calcola il tempo prossimo spawn garantendo sempre spazio giocabile per atterrare e risaltare
+            const difficultyFactor = Math.min(0.45, (distanceKm / TARGET_KM) * 0.45);
+            spawnTimer = (1.55 - difficultyFactor) + Math.random() * 0.85;
+        }
+
+        // --- AGGIORNAMENTO LOGICA DI GIOCO ---
+        function update(dt) {
+            if (gameState !== 'PLAYING' && gameState !== 'WIN_ANIM') return;
+
+            // Aggiorna neve di sfondo
+            snowflakes.forEach(s => {
+                s.y += s.speedY * dt;
+                s.x += (s.drift - santa.currentScrollSpeed * 0.15) * dt;
+                if (s.y > GROUND_Y) {
+                    s.y = -5;
+                    s.x = Math.random() * WORLD_W;
+                }
+                if (s.x < 0) s.x += WORLD_W;
+                if (s.x > WORLD_W) s.x -= WORLD_W;
+            });
+
+            if (gameState === 'WIN_ANIM') {
+                // Animazione finale: Babbo Natale corre dentro la sede della Pubblica Assistenza
+                santa.x += 180 * dt;
+                santa.animTimer += dt;
+                if (santa.animTimer > 0.1) {
+                    santa.animFrame = (santa.animFrame + 1) % 4;
+                    santa.animTimer = 0;
+                }
+                if (santa.x >= paBuildingX + 65) {
+                    triggerVictory();
+                }
+                return;
+            }
+
+            // Timer e velocità orizzontale
+            elapsedTime += dt;
+
+            // Controllo Destra/Sinistra per modulare posizione e velocità
+            let speedMultiplier = 1.0;
+            if (keys.right) {
+                speedMultiplier = 1.32;
+                santa.x = Math.min(WORLD_W * 0.48, santa.x + 150 * dt);
+            } else if (keys.left) {
+                speedMultiplier = 0.82;
+                santa.x = Math.max(45, santa.x - 170 * dt);
+            } else {
+                // Ritorno graduale alla posizione ideale (x = 120)
+                if (santa.x > 122) santa.x -= 60 * dt;
+                else if (santa.x < 118) santa.x += 60 * dt;
+            }
+
+            // Progressione velocità con i km percorsi
+            const progressRatio = distanceKm / TARGET_KM;
+            santa.currentScrollSpeed = (santa.baseSpeed + progressRatio * 95) * speedMultiplier;
+
+            // Avanzamento contachilometri (circa 1.9 - 2.3 km/sec => ~45-50 sec per 100 km)
+            const kmPerSecond = 1.85 * speedMultiplier + (progressRatio * 0.45);
+            distanceKm = Math.min(TARGET_KM, distanceKm + kmPerSecond * dt);
+
+            // Salto e Abbassamento (Su / Giù)
+            if (keys.up && santa.isGrounded) {
+                santa.vy = -515; // Impulso salto calibrato per superare anche ambulanze lunghe
+                santa.isGrounded = false;
+                santa.isCrouching = false;
+                audio.playJump();
+            }
+
+            if (keys.down) {
+                if (!santa.isGrounded) {
+                    // Discesa rapida in volo
+                    santa.vy += 1550 * dt;
+                } else {
+                    santa.isCrouching = true;
+                }
+            } else {
+                santa.isCrouching = false;
+            }
+
+            // Fisica verticale (Gravità)
+            const gravity = 1320;
+            santa.y += santa.vy * dt;
+            if (santa.y < GROUND_Y) {
+                santa.vy += gravity * dt;
+                santa.isGrounded = false;
+            } else {
+                santa.y = GROUND_Y;
+                santa.vy = 0;
+                santa.isGrounded = true;
+            }
+
+            // Animazione corsa
+            santa.animTimer += dt * speedMultiplier;
+            if (santa.animTimer > 0.11) {
+                santa.animFrame = (santa.animFrame + 1) % 4;
+                santa.animTimer = 0;
+            }
+
+            // Scorrimento nuvole, colline e strisce stradali
+            clouds.forEach(c => {
+                c.x -= (c.speed + santa.currentScrollSpeed * 0.12) * dt;
+                if (c.x + c.w < 0) c.x = WORLD_W + 20;
+            });
+
+            hills.forEach(h => {
+                h.x -= santa.currentScrollSpeed * 0.28 * dt;
+                if (h.x + h.w < 0) h.x += hills.length * 220;
+            });
+
+            for (let i = 0; i < roadDashes.length; i++) {
+                roadDashes[i] -= santa.currentScrollSpeed * dt;
+                if (roadDashes[i] < -40) {
+                    roadDashes[i] += (WORLD_W + 80);
+                }
+            }
+
+            // Spawn e movimento ambulanze
+            spawnTimer -= dt;
+            if (spawnTimer <= 0) {
+                spawnAmbulance();
+            }
+
+            sirenTimer -= dt;
+            if (sirenTimer <= 0 && obstacles.length > 0) {
+                audio.playSirenBeep();
+                sirenTimer = 2.6;
+            }
+
+            // Hitbox generosa per il giocatore (leggermente ridotta rispetto allo sprite per equità)
+            const currentSantaH = santa.isCrouching ? 36 : santa.height;
+            const playerBox = {
+                left: santa.x + 7,
+                right: santa.x + santa.width - 7,
+                top: santa.y - currentSantaH + 6,
+                bottom: santa.y - 2
+            };
+
+            for (let i = obstacles.length - 1; i >= 0; i--) {
+                const obs = obstacles[i];
+                obs.x -= (santa.currentScrollSpeed + obs.extraSpeed) * dt;
+                obs.lightPhase += dt * 14;
+
+                // Hitbox ambulanza
+                const obsBox = {
+                    left: obs.x + 5,
+                    right: obs.x + obs.width - 5,
+                    top: obs.y - obs.height + 5,
+                    bottom: obs.y
+                };
+
+                // Controllo collisione AABB
+                if (
+                    playerBox.right > obsBox.left &&
+                    playerBox.left < obsBox.right &&
+                    playerBox.bottom > obsBox.top &&
+                    playerBox.top < obsBox.bottom
+                ) {
+                    triggerGameOver();
+                    return;
+                }
+
+                // Rimuovi ostacoli usciti a sinistra
+                if (obs.x + obs.width < -50) {
+                    obstacles.splice(i, 1);
+                }
+            }
+
+            // Controllo arrivo ai 100 KM (Sede Pubblica Assistenza)
+            if (distanceKm >= TARGET_KM - 2.5) {
+                // Fa comparire l'edificio della Pubblica Assistenza a destra
+                const remainingRatio = (TARGET_KM - distanceKm) / 2.5;
+                paBuildingX = Math.max(WORLD_W - 210, (WORLD_W - 210) + remainingRatio * 260);
+            }
+
+            if (distanceKm >= TARGET_KM) {
+                distanceKm = TARGET_KM;
+                obstacles = []; // Libera la strada davanti alla sede
+                gameState = 'WIN_ANIM';
+            }
+
+            updateHUD();
+        }
+
+        // --- AGGIORNAMENTO HUD ---
+        function formatTime(sec) {
+            const mins = Math.floor(sec / 60);
+            const secs = Math.floor(sec % 60);
+            const tenths = Math.floor((sec * 10) % 10);
+            return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}.${tenths}`;
+        }
+
+        function updateHUD() {
+            hudDistance.textContent = `${distanceKm.toFixed(1)} / ${TARGET_KM.toFixed(1)} KM`;
+            hudTime.textContent = formatTime(elapsedTime);
+            const pct = Math.min(100, (distanceKm / TARGET_KM) * 100);
+            progressBar.style.width = `${pct}%`;
+        }
+
+        // --- GESTIONE FINE GIOCO ---
+        function triggerGameOver() {
+            gameState = 'GAMEOVER';
+            audio.playCrash();
+
+            document.getElementById('endTitle').textContent = 'GAME OVER!';
+            document.getElementById('endTitle').className = 'text-base sm:text-xl mb-2 text-red-400 drop-shadow-[2px_2px_0_#000]';
+            document.getElementById('endSubtitle').textContent = 'Oh no! Babbo Natale ha urtato un’ambulanza lungo il tragitto.';
+
+            document.getElementById('statDistance').textContent = `${distanceKm.toFixed(1)} KM`;
+            document.getElementById('statTime').textContent = formatTime(elapsedTime);
+            document.getElementById('statReached').textContent = 'NON RAGGIUNTA';
+            document.getElementById('statReached').className = 'text-red-400';
+
+            document.getElementById('giftSection').classList.add('hidden');
+            endScreen.classList.remove('hidden');
+        }
+
+        function triggerVictory() {
+            gameState = 'VICTORY';
+            audio.playVictory();
+            updateHUD();
+
+            document.getElementById('endTitle').textContent = 'MISSIONE COMPIUTA!';
+            document.getElementById('endTitle').className = 'text-base sm:text-xl mb-2 text-yellow-300 drop-shadow-[2px_2px_0_#000]';
+            document.getElementById('endSubtitle').textContent = 'Babbo Natale in divisa ANPAS è arrivato alla Pubblica Assistenza!';
+
+            document.getElementById('statDistance').textContent = '100.0 KM';
+            document.getElementById('statTime').textContent = formatTime(elapsedTime);
+            document.getElementById('statReached').textContent = 'RAGGIUNTA!';
+            document.getElementById('statReached').className = 'text-emerald-400';
+
+            // Estrazione pacco regalo casuale
+            const randomGift = PA_GIFTS[Math.floor(Math.random() * PA_GIFTS.length)];
+            document.getElementById('giftName').textContent = randomGift.name;
+            document.getElementById('giftCategory').textContent = randomGift.category;
+            document.getElementById('giftCategory').style.backgroundColor = randomGift.color;
+            document.getElementById('giftDesc').textContent = randomGift.desc;
+
+            drawGiftPixelIcon(randomGift.id);
+            document.getElementById('giftSection').classList.remove('hidden');
+            endScreen.classList.remove('hidden');
+        }
+
+        // --- DISEGNO ICONA PIXEL-ART DEL DONO ---
+        function drawGiftPixelIcon(giftId) {
+            const gCanvas = document.getElementById('giftCanvas');
+            const gCtx = gCanvas.getContext('2d');
+            gCtx.clearRect(0, 0, 64, 64);
+
+            // Sfondo pacco regalo aperto in basso
+            gCtx.fillStyle = '#ff6600';
+            gCtx.fillRect(12, 42, 40, 16);
+            gCtx.fillStyle = '#facc15';
+            gCtx.fillRect(29, 42, 6, 16);
+            gCtx.strokeStyle = '#ffffff';
+            gCtx.lineWidth = 2;
+            gCtx.strokeRect(12, 42, 40, 16);
+
+            // Disegno strumento specifico sopra il pacco aperto
+            if (giftId === 'dae') {
+                // Defibrillatore DAE
+                gCtx.fillStyle = '#ef4444';
+                gCtx.fillRect(18, 10, 28, 26);
+                gCtx.fillStyle = '#ffffff';
+                gCtx.fillRect(22, 14, 20, 10);
+                // Cuore + fulmine verde
+                gCtx.fillStyle = '#10b981';
+                gCtx.fillRect(29, 16, 6, 6);
+                // Piastre
+                gCtx.fillStyle = '#fde047';
+                gCtx.fillRect(21, 27, 8, 6);
+                gCtx.fillRect(35, 27, 8, 6);
+            } else if (giftId === 'spinale') {
+                // Barella spinale arancione con cinghie ragno
+                gCtx.fillStyle = '#f97316';
+                gCtx.fillRect(14, 14, 36, 18);
+                gCtx.fillStyle = '#1e293b';
+                gCtx.fillRect(18, 17, 4, 12);
+                gCtx.fillRect(42, 17, 4, 12);
+                // Cinghie ragno colorate
+                gCtx.fillStyle = '#ef4444';
+                gCtx.fillRect(22, 16, 20, 3);
+                gCtx.fillStyle = '#3b82f6';
+                gCtx.fillRect(22, 22, 20, 3);
+                gCtx.fillStyle = '#eab308';
+                gCtx.fillRect(22, 28, 20, 3);
+            } else if (giftId === 'zaino') {
+                // Zaino rosso primo soccorso
+                gCtx.fillStyle = '#dc2626';
+                gCtx.fillRect(20, 8, 24, 30);
+                gCtx.fillStyle = '#ffffff';
+                // Croce bianca
+                gCtx.fillRect(30, 15, 4, 14);
+                gCtx.fillRect(25, 20, 14, 4);
+                // Bande rifrangenti
+                gCtx.fillStyle = '#fde047';
+                gCtx.fillRect(20, 32, 24, 3);
+            } else if (giftId === 'radio') {
+                // Radio Protezione Civile
+                gCtx.fillStyle = '#1e293b';
+                gCtx.fillRect(24, 14, 16, 24);
+                gCtx.fillRect(35, 5, 3, 10); // Antenna
+                gCtx.fillStyle = '#38bdf8';
+                gCtx.fillRect(27, 17, 10, 6); // Display
+                gCtx.fillStyle = '#facc15';
+                gCtx.fillRect(27, 26, 10, 8); // Tastierino
+            } else if (giftId === 'idrovora') {
+                // Motopompa idrovora
+                gCtx.fillStyle = '#2563eb';
+                gCtx.fillRect(16, 14, 28, 20);
+                gCtx.fillStyle = '#94a3b8';
+                gCtx.fillRect(44, 18, 8, 12); // Bocca aspirazione
+                gCtx.fillStyle = '#facc15';
+                gCtx.fillRect(20, 18, 16, 10); // Motore
+                // Ruote
+                gCtx.fillStyle = '#0f172a';
+                gCtx.fillRect(18, 32, 8, 8);
+                gCtx.fillRect(36, 32, 8, 8);
+            } else if (giftId === 'tenda') {
+                // Tenda pneumatica blu PC
+                gCtx.fillStyle = '#1d4ed8';
+                gCtx.beginPath();
+                gCtx.moveTo(12, 36);
+                gCtx.lineTo(22, 14);
+                gCtx.lineTo(42, 14);
+                gCtx.lineTo(52, 36);
+                gCtx.closePath();
+                gCtx.fill();
+                gCtx.fillStyle = '#facc15';
+                gCtx.fillRect(26, 22, 12, 14); // Ingresso
+            } else if (giftId === 'pulsossimetro') {
+                // Monitor multiparametrico
+                gCtx.fillStyle = '#cbd5e1';
+                gCtx.fillRect(16, 10, 32, 26);
+                gCtx.fillStyle = '#0f172a';
+                gCtx.fillRect(20, 14, 24, 16);
+                // Tracciato ECG verde
+                gCtx.strokeStyle = '#22c55e';
+                gCtx.lineWidth = 2;
+                gCtx.beginPath();
+                gCtx.moveTo(21, 22);
+                gCtx.lineTo(27, 22);
+                gCtx.lineTo(30, 16);
+                gCtx.lineTo(33, 28);
+                gCtx.lineTo(36, 22);
+                gCtx.lineTo(43, 22);
+                gCtx.stroke();
+            } else {
+                // Torre Faro LED
+                gCtx.fillStyle = '#f59e0b';
+                gCtx.fillRect(29, 16, 6, 22);
+                gCtx.fillStyle = '#1e293b';
+                gCtx.fillRect(18, 8, 28, 10);
+                gCtx.fillStyle = '#fef08a';
+                gCtx.fillRect(20, 10, 24, 6);
+            }
+        }
+
+        // --- FUNZIONI DI RENDERING PIXEL-ART ---
+        function drawBackground() {
+            // Cielo azzurro invernale stile Super Mario
+            const skyGrad = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
+            skyGrad.addColorStop(0, '#38bdf8');
+            skyGrad.addColorStop(1, '#bae6fd');
+            ctx.fillStyle = skyGrad;
+            ctx.fillRect(0, 0, WORLD_W, GROUND_Y);
+
+            // Nuvole pixelate
+            ctx.fillStyle = '#ffffff';
+            clouds.forEach(c => {
+                ctx.fillRect(c.x, c.y, c.w, 16);
+                ctx.fillRect(c.x + 10, c.y - 10, c.w - 20, 12);
+                ctx.fillRect(c.x + 18, c.y - 16, c.w - 36, 8);
+            });
+
+            // Colline toscane / appenniniche sullo sfondo
+            hills.forEach(h => {
+                ctx.fillStyle = '#22c55e';
+                ctx.beginPath();
+                ctx.arc(h.x + h.w / 2, GROUND_Y, h.w / 2, Math.PI, 0);
+                ctx.fill();
+
+                // Cima innevata
+                ctx.fillStyle = '#f8fafc';
+                ctx.beginPath();
+                ctx.arc(h.x + h.w / 2, GROUND_Y - h.h * 0.45, h.w * 0.22, Math.PI, 0);
+                ctx.fill();
+            });
+
+            // Sede Pubblica Assistenza ANPAS (compare vicino ai 100 km)
+            if (distanceKm >= TARGET_KM - 2.5) {
+                drawPABuilding(paBuildingX, GROUND_Y);
+            }
+
+            // Marciapiede stile mattoncini retrò
+            ctx.fillStyle = '#cbd5e1';
+            ctx.fillRect(0, GROUND_Y - 8, WORLD_W, 8);
+            ctx.fillStyle = '#94a3b8';
+            for (let x = 0; x < WORLD_W; x += 20) {
+                ctx.fillRect(x, GROUND_Y - 8, 2, 8);
+            }
+
+            // Strada asfaltata
+            ctx.fillStyle = '#334155';
+            ctx.fillRect(0, GROUND_Y, WORLD_W, WORLD_H - GROUND_Y);
+
+            // Strisce bianche stradali
+            ctx.fillStyle = '#f8fafc';
+            roadDashes.forEach(dx => {
+                ctx.fillRect(dx, GROUND_Y + 34, 42, 6);
+            });
+
+            // Bordo inferiore decorativo stile blocchi Super Mario
+            ctx.fillStyle = '#c2410c';
+            ctx.fillRect(0, WORLD_H - 18, WORLD_W, 18);
+            ctx.fillStyle = '#ea580c';
+            for (let x = 0; x < WORLD_W; x += 24) {
+                ctx.fillRect(x + 2, WORLD_H - 16, 20, 14);
+            }
+        }
+
+        function drawPABuilding(x, groundY) {
+            const w = 175;
+            const h = 145;
+            const y = groundY - h;
+
+            // Edificio principale
+            ctx.fillStyle = '#f8fafc';
+            ctx.fillRect(x, y, w, h);
+            ctx.strokeStyle = '#1e293b';
+            ctx.lineWidth = 3;
+            ctx.strokeRect(x, y, w, h);
+
+            // Fascia arancione ANPAS
+            ctx.fillStyle = '#ff6600';
+            ctx.fillRect(x, y + 32, w, 24);
+
+            // Insegna luminosa sul tetto
+            ctx.fillStyle = '#1e3a8a';
+            ctx.fillRect(x + 12, y - 28, w - 24, 28);
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(x + 12, y - 28, w - 24, 28);
+
+            ctx.fillStyle = '#fde047';
+            ctx.font = '8px "Press Start 2P", monospace';
+            ctx.textAlign = 'center';
+            ctx.fillText('PUBBLICA', x + w / 2, y - 16);
+            ctx.fillText('ASSISTENZA', x + w / 2, y - 5);
+
+            // Portone garage ambulanze aperto
+            ctx.fillStyle = '#0f172a';
+            ctx.fillRect(x + 55, groundY - 72, 65, 72);
+
+            // Croce ANPAS arancione/blu
+            ctx.fillStyle = '#ff6600';
+            ctx.fillRect(x + 22, y + 75, 10, 26);
+            ctx.fillRect(x + 14, y + 83, 26, 10);
+
+            // Festoni natalizi
+            ctx.fillStyle = '#16a34a';
+            ctx.fillRect(x + 50, groundY - 78, 75, 6);
+            ctx.fillStyle = '#ef4444';
+            ctx.fillRect(x + 58, groundY - 76, 4, 4);
+            ctx.fillStyle = '#facc15';
+            ctx.fillRect(x + 85, groundY - 76, 4, 4);
+            ctx.fillStyle = '#38bdf8';
+            ctx.fillRect(x + 112, groundY - 76, 4, 4);
+        }
+
+        function drawSantaANPAS() {
+            const x = Math.round(santa.x);
+            const y = Math.round(santa.y);
+            const crouchOffset = santa.isCrouching ? 16 : 0;
+
+            // Ombra a terra
+            ctx.fillStyle = 'rgba(0,0,0,0.35)';
+            ctx.fillRect(x + 4, GROUND_Y - 2, santa.width - 8, 5);
+
+            // Gambe / Stivali neri con animazione corsa
+            ctx.fillStyle = '#ff6600'; // Pantaloni arancioni ANPAS
+            const legShift = santa.isGrounded ? (santa.animFrame % 2 === 0 ? -4 : 4) : 3;
+            
+            // Gamba sinistra
+            ctx.fillRect(x + 8 - legShift, y - 16, 8, 10);
+            // Gamba destra
+            ctx.fillRect(x + 18 + legShift, y - 16, 8, 10);
+
+            // Stivali neri
+            ctx.fillStyle = '#0f172a';
+            ctx.fillRect(x + 7 - legShift, y - 7, 10, 7);
+            ctx.fillRect(x + 18 + legShift, y - 7, 11, 7);
+
+            // Busto: Giacca arancione ad alta visibilità ANPAS
+            const bodyY = y - 36 + crouchOffset;
+            const bodyH = 21 - (crouchOffset * 0.3);
+            ctx.fillStyle = '#ff6600';
+            ctx.fillRect(x + 5, bodyY, 24, bodyH);
+
+            // Bande rifrangenti giallo-argento tipiche delle divise ANPAS
+            ctx.fillStyle = '#fde047';
+            ctx.fillRect(x + 5, bodyY + 11, 24, 4);
+            ctx.fillStyle = '#e2e8f0';
+            ctx.fillRect(x + 5, bodyY + 12, 24, 2);
+
+            // Bretelle rifrangenti verticali
+            ctx.fillStyle = '#fde047';
+            ctx.fillRect(x + 9, bodyY + 2, 3, 10);
+            ctx.fillRect(x + 22, bodyY + 2, 3, 10);
+
+            // Braccio in movimento
+            ctx.fillStyle = '#ea580c';
+            const armShift = santa.isGrounded ? -legShift : -5;
+            ctx.fillRect(x + 13 + armShift, bodyY + 3, 8, 11);
+            // Guanto bianco
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(x + 14 + armShift, bodyY + 12, 7, 5);
+
+            // Testa e Barba bianca di Babbo Natale
+            const headY = bodyY - 15;
+            // Viso rosa
+            ctx.fillStyle = '#fed7aa';
+            ctx.fillRect(x + 9, headY + 3, 17, 11);
+            // Occhio
+            ctx.fillStyle = '#0f172a';
+            ctx.fillRect(x + 21, headY + 5, 3, 3);
+            // Naso rosso
+            ctx.fillStyle = '#ef4444';
+            ctx.fillRect(x + 25, headY + 7, 4, 3);
+
+            // Folta barba bianca
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(x + 7, headY + 9, 19, 8);
+            ctx.fillRect(x + 11, headY + 15, 13, 4);
+
+            // Cappello di Babbo Natale (con bordo bianco e pon-pon)
+            ctx.fillStyle = '#dc2626';
+            ctx.fillRect(x + 7, headY - 4, 18, 6);
+            ctx.fillRect(x + 3, headY - 2, 6, 6);
+            // Bordo bianco
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(x + 7, headY + 1, 19, 3);
+            // Pon-pon
+            ctx.fillRect(x + 1, headY + 2, 5, 5);
+        }
+
+        function drawAmbulance(obs) {
+            const x = Math.round(obs.x);
+            const y = Math.round(obs.y);
+            const w = obs.width;
+            const h = obs.height;
+
+            // Ombra
+            ctx.fillStyle = 'rgba(0,0,0,0.35)';
+            ctx.fillRect(x + 4, y - 2, w - 8, 5);
+
+            // Carrozzeria principale
+            ctx.fillStyle = obs.bodyColor;
+            ctx.fillRect(x + 6, y - h + 6, w - 10, h - 13);
+
+            // Muso anteriore (rivolto a sinistra verso Babbo Natale)
+            ctx.fillRect(x, y - h + 16, 12, h - 23);
+
+            // Fascia arancione/bianca ad alta visibilità
+            ctx.fillStyle = obs.stripeColor;
+            ctx.fillRect(x + 2, y - 22, w - 6, 7);
+
+            // Finestrino cabina (a sinistra)
+            ctx.fillStyle = '#38bdf8';
+            ctx.fillRect(x + 5, y - h + 13, 14, 11);
+
+            // Croce di soccorso sulla fiancata
+            ctx.fillStyle = obs.bodyColor === '#ffffff' ? '#ff6600' : '#ffffff';
+            const crossX = x + Math.floor(w * 0.52);
+            const crossY = y - h + 12;
+            ctx.fillRect(crossX + 4, crossY, 4, 12);
+            ctx.fillRect(crossX, crossY + 4, 12, 4);
+
+            // Lampeggianti blu sul tetto (lampeggio alternato)
+            const flashOn = Math.sin(obs.lightPhase) > 0;
+            ctx.fillStyle = flashOn ? '#3b82f6' : '#1d4ed8';
+            ctx.fillRect(x + 14, y - h, 10, 6);
+            ctx.fillRect(x + w - 22, y - h + 1, 9, 5);
+
+            // Bagliore lampeggiante
+            if (flashOn) {
+                ctx.fillStyle = 'rgba(59, 130, 246, 0.35)';
+                ctx.beginPath();
+                ctx.arc(x + 19, y - h + 2, 14, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // Faro anteriore giallo acceso
+            ctx.fillStyle = '#fef08a';
+            ctx.fillRect(x, y - 16, 4, 5);
+
+            // Ruote (2 per mezzi corti, 3 per mezzi maxi-emergenza)
+            const wheelPositions = w > 125 ? [16, w / 2, w - 22] : [16, w - 22];
+            wheelPositions.forEach(wx => {
+                ctx.fillStyle = '#0f172a';
+                ctx.beginPath();
+                ctx.arc(x + wx, y - 7, 7, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = '#cbd5e1';
+                ctx.beginPath();
+                ctx.arc(x + wx, y - 7, 3, 0, Math.PI * 2);
+                ctx.fill();
+            });
+        }
+
+        function drawSnow() {
+            ctx.fillStyle = '#ffffff';
+            snowflakes.forEach(s => {
+                ctx.fillRect(s.x, s.y, s.size, s.size);
+            });
+        }
+
+        function render() {
+            ctx.save();
+            // Scala la risoluzione logica (800x450) alle dimensioni reali del canvas
+            const scaleX = canvas.width / WORLD_W;
+            const scaleY = canvas.height / WORLD_H;
+            ctx.scale(scaleX, scaleY);
+
+            drawBackground();
+
+            // Disegna tutte le ambulanze
+            obstacles.forEach(drawAmbulance);
+
+            // Disegna Babbo Natale ANPAS
+            drawSantaANPAS();
+
+            // Fiocchi di neve
+            drawSnow();
+
+            ctx.restore();
+        }
+
+        // --- CICLO PRINCIPALE (GAME LOOP) ---
+        function gameLoop(timestamp) {
+            if (!lastTimestamp) lastTimestamp = timestamp;
+            const dt = Math.min(0.05, (timestamp - lastTimestamp) / 1000);
+            lastTimestamp = timestamp;
+
+            update(dt);
+            render();
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        // --- EVENTI TASTIERA ---
+        window.addEventListener('keydown', (e) => {
+            if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
+                e.preventDefault();
+            }
+            if (e.code === 'ArrowUp' || e.code === 'KeyW' || e.code === 'Space') keys.up = true;
+            if (e.code === 'ArrowDown' || e.code === 'KeyS') keys.down = true;
+            if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = true;
+            if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = true;
+
+            // Permetti avvio rapido con Invio/Spazio nelle schermate menu
+            if ((e.code === 'Enter' || e.code === 'Space') && (gameState === 'START' || gameState === 'GAMEOVER' || gameState === 'VICTORY')) {
+                startGame();
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            if (e.code === 'ArrowUp' || e.code === 'KeyW' || e.code === 'Space') keys.up = false;
+            if (e.code === 'ArrowDown' || e.code === 'KeyS') keys.down = false;
+            if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = false;
+            if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = false;
+        });
+
+        // --- CONTROLLI TOUCH / MOUSE SU SCHERMO ---
+        function bindButtonControl(btnId, keyName) {
+            const btn = document.getElementById(btnId);
+            const press = (e) => {
+                e.preventDefault();
+                keys[keyName] = true;
+                btn.classList.add('active');
+            };
+            const release = (e) => {
+                e.preventDefault();
+                keys[keyName] = false;
+                btn.classList.remove('active');
+            };
+
+            btn.addEventListener('mousedown', press);
+            btn.addEventListener('mouseup', release);
+            btn.addEventListener('mouseleave', release);
+            btn.addEventListener('touchstart', press, { passive: false });
+            btn.addEventListener('touchend', release, { passive: false });
+            btn.addEventListener('touchcancel', release, { passive: false });
+        }
+
+        bindButtonControl('btnUp', 'up');
+        bindButtonControl('btnDown', 'down');
+        bindButtonControl('btnLeft', 'left');
+        bindButtonControl('btnRight', 'right');
+
+        // Bottoni UI
+        startBtn.addEventListener('click', startGame);
+        restartBtn.addEventListener('click', startGame);
+
+        muteBtn.addEventListener('click', () => {
+            const isMuted = audio.toggleMute();
+            muteBtn.textContent = isMuted ? 'AUDIO: OFF' : 'AUDIO: ON';
+        });
+
+        // Avvio al caricamento finestra
+        window.onload = function () {
+            resizeCanvas();
+            initEnvironment();
+            requestAnimationFrame(gameLoop);
+        };
+    </script>
+</body>
+</html>
